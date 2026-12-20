@@ -3,6 +3,25 @@
 Release notes for the Android port. The GitHub Releases page has the signed APKs
 and the per-release summaries; this file records the source-level changes.
 
+## 1.1.1
+
+Bug-fix release for 1.1.0. No save-format or game-data-layout changes; saves
+and imported data carry over from 1.0.x/1.1.0.
+
+- **Inventory / Use binding.** Controller X was bound to `Use`, which is not a
+  UE1 command, so it did nothing. It is now `InventoryActivate` (matching the
+  retail controller default), and existing installs with the exact broken
+  `Joy3=Use` value are healed once without overriding custom rebinds.
+- **On-screen USE button.** The touch overlay has a `USE` pill mapped to
+  `InventoryActivate`, so touch-only players can use selected inventory items.
+- **Dropped-item physics.** Falling inventory/decoration actors that start
+  inside world geometry are moved to the nearest valid spot before physics
+  integrates, preventing dropped weapons/pickups from falling through the BSP.
+- **Log cleanup.** Removed the expected `Engine.Light` script-class fallback
+  warning and the editor-only `Editor.TransBuffer` warning, and silenced
+  harmless meshless/`None` animation warnings from retail scripts.
+- Build with NDK `29.0.14206865`; APK `versionCode 15`, `versionName 1.1.1`.
+
 ## 1.1.0
 
 Performance release. No save-format or game-data-layout changes; saves and
