@@ -627,7 +627,7 @@ public class UnrealSDLActivity extends SDLActivity implements InputManager.Input
         private static final float LOOK_GAIN_V142 = 0.0260f;
 
         // Native direct gameplay keycodes (handled in NSDLViewport UE1AndroidTouchButtonDirectHandleV136).
-        private static final int DIRECT_FIRE = 910105, DIRECT_ALT = 910104, DIRECT_JUMP = 910096, DIRECT_CROUCH = 910097, DIRECT_NEXT = 910103;
+        private static final int DIRECT_FIRE = 910105, DIRECT_ALT = 910104, DIRECT_JUMP = 910096, DIRECT_CROUCH = 910097, DIRECT_NEXT = 910103, DIRECT_USE = 910098;
         private static final int DIRECT_MENU = 910200; // UNREAL_ANDROID_TOUCH_MENU_DIRECT_V144 -> native injects Escape (ShowMenu)
 
         // Per-pointer role encoding stored in `roles`.
@@ -639,17 +639,17 @@ public class UnrealSDLActivity extends SDLActivity implements InputManager.Input
         private static final float MENU_CX = 0.055f, MENU_CY = 0.060f, MENU_HW = 0.050f, MENU_HH = 0.032f;
 
         // --- action pills (index order is fixed; used for the state arrays) ---
-        private static final int A_FIRE = 0, A_ALT = 1, A_SWITCH = 2, A_JUMP = 3, A_CROUCH = 4, A_COUNT = 5;
-        private final float[]   aCx     = { 0.855f, 0.950f, 0.950f, 0.790f, 0.665f };
-        private final float[]   aCy     = { 0.740f, 0.620f, 0.500f, 0.845f, 0.845f };
-        private final float[]   aHw     = { 0.062f, 0.042f, 0.054f, 0.050f, 0.054f };
-        private final float[]   aHh     = { 0.050f, 0.034f, 0.034f, 0.038f, 0.034f };
-        private final int[]     aCol    = { LCARS_MARS, LCARS_ORANGE, LCARS_SUNFLOWER, LCARS_ICE, LCARS_VIOLET };
-        private final String[]  aLbl    = { "FIRE", "ALT", "SWITCH", "JUMP", "CROUCH" };
-        private final int[]     aKey    = { DIRECT_FIRE, DIRECT_ALT, DIRECT_NEXT, DIRECT_JUMP, DIRECT_CROUCH };
-        private final boolean[] aTap    = { false, false, true,  false, false }; // SWITCH = momentary
-        private final boolean[] aAim    = { true,  true,  false, false, false }; // FIRE/ALT also drive look while held
-        private final boolean[] aToggle = { false, false, false, false, true  }; // CROUCH toggles (matches the pad)
+        private static final int A_FIRE = 0, A_ALT = 1, A_SWITCH = 2, A_JUMP = 3, A_CROUCH = 4, A_USE = 5, A_COUNT = 6;
+        private final float[]   aCx     = { 0.855f, 0.950f, 0.950f, 0.790f, 0.665f, 0.790f };
+        private final float[]   aCy     = { 0.740f, 0.620f, 0.500f, 0.845f, 0.845f, 0.620f };
+        private final float[]   aHw     = { 0.062f, 0.042f, 0.054f, 0.050f, 0.054f, 0.050f };
+        private final float[]   aHh     = { 0.050f, 0.034f, 0.034f, 0.038f, 0.034f, 0.034f };
+        private final int[]     aCol    = { LCARS_MARS, LCARS_ORANGE, LCARS_SUNFLOWER, LCARS_ICE, LCARS_VIOLET, LCARS_ORANGE };
+        private final String[]  aLbl    = { "FIRE", "ALT", "SWITCH", "JUMP", "CROUCH", "USE" };
+        private final int[]     aKey    = { DIRECT_FIRE, DIRECT_ALT, DIRECT_NEXT, DIRECT_JUMP, DIRECT_CROUCH, DIRECT_USE };
+        private final boolean[] aTap    = { false, false, true,  false, false, true  }; // SWITCH/USE = momentary
+        private final boolean[] aAim    = { true,  true,  false, false, false, false }; // FIRE/ALT also drive look while held
+        private final boolean[] aToggle = { false, false, false, false, true,  false }; // CROUCH toggles (matches the pad)
         private final boolean[] aPressed = new boolean[A_COUNT];
         private final int[]     aFinger  = new int[A_COUNT];
         private final float[]   aLastX   = new float[A_COUNT];

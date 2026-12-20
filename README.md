@@ -49,7 +49,7 @@ and [Voyager: HM](https://github.com/imjustadudegamer/VoyagerHM-Android).
 - A retail copy of *Star Trek: Klingon Honor Guard*. You need its `System`, `Maps`, `Textures`,
   `Sounds`, and `Music` directories, plus the `.avi` movie files from `System/`.
 - **Controls:** on-screen touch controls are enabled by default (move stick, look, fire / alt /
-  jump / crouch / switch, a MENU button, and Back → menu). A physical gamepad is fully supported
+  jump / crouch / switch / use, a MENU button, and Back → menu). A physical gamepad is fully supported
   and rebindable in-game, but not required.
 
 ### 1. Get the APK

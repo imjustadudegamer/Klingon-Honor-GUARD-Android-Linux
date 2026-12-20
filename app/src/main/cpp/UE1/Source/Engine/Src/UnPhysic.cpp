@@ -1051,6 +1051,36 @@ void AActor::physFalling(FLOAT deltaTime, INT Iterations)
 	//bound acceleration, falling object has minimal ability to impact acceleration
 	APawn *ThisPawn = this->IsA(APawn::StaticClass) ? (APawn*)this : NULL;
 
+	// [KHG] UModel::LineCheck assumes a valid, non-solid starting point; when a
+	// dropped pickup/weapon is placed inside world geometry (e.g. an NPC killed
+	// against a wall/floor drops its item through it), a falling actor can pass
+	// straight through the BSP and be destroyed out of the world. Rescue stuck
+	// non-pawn actors to the nearest free spot before integrating this tick.
+	{
+		ULevel* Level = GetLevel();
+		if( Level && !ThisPawn && bCollideWorld && Level->Model && Level->GetLevelInfo() )
+		{
+			FCheckResult Probe(1.0);
+			if( Level->SinglePointCheck( Probe, Location, GetCylinderExtent(), 0, Level->GetLevelInfo(), 0 ) == 0 )
+			{
+				if( IsA( AInventory::StaticClass ) || IsA( ADecoration::StaticClass ) )
+				{
+					FVector Adjusted = Location;
+					if( Level->FindSpot( GetCylinderExtent(), Adjusted, 0, 0 ) )
+					{
+						FCheckResult Check(1.0);
+						if( Level->SinglePointCheck( Check, Adjusted, GetCylinderExtent(), 0, Level->GetLevelInfo(), 0 ) == 1 )
+						{
+							Level->FarMoveActor( this, Adjusted, 0, 1 );
+							Velocity = FVector(0,0,0);
+							Acceleration = FVector(0,0,0);
+						}
+					}
+				}
+			}
+		}
+	}
+
 	if ( Region.ZoneNumber == 0 )
 	{
 		// not in valid spot

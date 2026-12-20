@@ -663,7 +663,13 @@ void UClass::Bind()
 				(	!appStricmp( GetName(), "InternetLink" )
 				||	!appStricmp( GetName(), "UdpLink" )
 				||	!appStricmp( GetName(), "TcpLink" ) );
-			if( !bScriptBackedIpDrv )
+			// Engine.Light is a script-backed class in this v200-derived tree (its
+			// light properties live in the base actor layout; there is no ALight
+			// autoclass export). Fall through silently like the IpDrv classes.
+			const UBOOL bScriptBackedLight =
+				!appStricmp( GetParent()->GetName(), "Engine" ) &&
+				!appStricmp( GetName(), "Light" );
+			if( !bScriptBackedIpDrv && !bScriptBackedLight )
 				debugf( NAME_Warning, "[KHG] No native impl for intrinsic class %s; using script-class (super constructor) fallback", GetPathName() );
 		}
 	}

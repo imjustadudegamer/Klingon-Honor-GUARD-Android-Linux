@@ -50,14 +50,14 @@ mapping is:
 | Left trigger (LT) | Alt-fire |
 | A | Jump |
 | B | Duck |
-| X | Grab / interact |
+| X | Use / activate selected inventory item |
 | Y | Next weapon |
 | Back | Pause |
 | Left bumper (L1) | Previous weapon |
 | Right bumper (R1) | Next weapon |
 | D-pad left / right | Previous / next weapon |
-| D-pad up | Inventory next |
-| D-pad down | Inventory activate |
+| D-pad up | Previous inventory item |
+| D-pad down | Next inventory item |
 
 The triggers (Fire / Alt-fire) are routed through the native direct-input path; the rest are
 ordinary ini binds, so you can change the layout by editing `[Engine.Input]` in `Unreal.ini`.

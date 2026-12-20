@@ -75,6 +75,7 @@ static UBOOL GAndroidTouchDirectAltFireV136 = 0; // UNREAL_ANDROID_TOUCH_BUTTON_
 static UBOOL GAndroidTouchDirectJumpV136 = 0; // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V136
 static UBOOL GAndroidTouchDirectCrouchV136 = 0; // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V136
 static UBOOL GAndroidTouchDirectNextV136 = 0; // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V136
+static UBOOL GAndroidTouchDirectUseV136 = 0; // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V136
 static INT GAndroidNativeDirectMoveForwardKey = IK_None; // UNREAL_ANDROID_CONTROLLER_CUSTOMIZE_FIX_V123
 static INT GAndroidNativeDirectMoveBackwardKey = IK_None; // UNREAL_ANDROID_CONTROLLER_CUSTOMIZE_FIX_V123
 static INT GAndroidNativeDirectStrafeLeftKey = IK_None; // UNREAL_ANDROID_CONTROLLER_CUSTOMIZE_FIX_V123
@@ -162,6 +163,7 @@ static void UE1AndroidNativeControllerResetState()
 	GAndroidTouchDirectJumpV136 = 0; // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V136
 	GAndroidTouchDirectCrouchV136 = 0; // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V136
 	GAndroidTouchDirectNextV136 = 0; // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V136
+	GAndroidTouchDirectUseV136 = 0; // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V136
 	GAndroidTouchDirectFireKeyV136 = IK_None; // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V136
 	GAndroidTouchDirectAltFireKeyV136 = IK_None; // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V136
 	GAndroidTouchDirectJumpKeyV136 = IK_None; // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V136
@@ -342,6 +344,7 @@ static void UE1AndroidNativeDirectReleaseGameplayV122( UNSDLViewport* Viewport )
 	UE1AndroidNativeDirectPressMappedV123( Viewport, IK_Joy12,     IK_RightMouse,      GAndroidTouchDirectAltFireV136, GAndroidTouchDirectAltFireKeyV136, 0 ); // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V136
 	UE1AndroidTouchDirectSemanticPressV138( Viewport, IK_UnknownEB,  "Jump", GAndroidTouchDirectJumpV136,   0 ); // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V138
 	UE1AndroidTouchDirectSemanticPressV138( Viewport, IK_Unknown10E, "Duck", GAndroidTouchDirectCrouchV136, 0 ); // UNREAL_ANDROID_TOUCH_BUTTON_DIRECT_V138
+	UE1AndroidTouchDirectSemanticPressV138( Viewport, IK_UnknownF4,  "InventoryActivate", GAndroidTouchDirectUseV136, 0 ); // UNREAL_ANDROID_TOUCH_USE_V155
 	UE1AndroidTouchDirectSemanticPressPreserveV139( Viewport, IK_MouseWheelDown, "NextWeapon", GAndroidTouchDirectNextV136, 0, GAndroidTouchDirectNextSavedBindingV139, GAndroidTouchDirectNextHasSavedBindingV139 ); // UNREAL_ANDROID_TOUCH_NEXT_SEMANTIC_V139
 }
 
@@ -352,7 +355,7 @@ static UBOOL UE1AndroidTouchButtonDirectHandleV136( UNSDLViewport* Viewport, INT
 	// here avoids fragile Android KeyEvent/gamepad binding paths and mirrors the
 	// existing direct trigger bridge: use the friendly controller binding when it
 	// exists, otherwise fall back to the classic PC key/mouse binding.
-	if( KeyCode != 910105 && KeyCode != 910104 && KeyCode != 910096 && KeyCode != 910097 && KeyCode != 910103 && KeyCode != 910200 )
+	if( KeyCode != 910105 && KeyCode != 910104 && KeyCode != 910096 && KeyCode != 910097 && KeyCode != 910103 && KeyCode != 910098 && KeyCode != 910200 )
 		return 0;
 
 	// UNREAL_ANDROID_TOUCH_MENU_DIRECT_V144: the on-screen MENU button injects a real Escape key press.
@@ -397,6 +400,10 @@ static UBOOL UE1AndroidTouchButtonDirectHandleV136( UNSDLViewport* Viewport, INT
 		case 910103:
 			Label = "next";
 			UE1AndroidTouchDirectSemanticPressPreserveV139( Viewport, IK_MouseWheelDown, "NextWeapon", GAndroidTouchDirectNextV136, bPressed, GAndroidTouchDirectNextSavedBindingV139, GAndroidTouchDirectNextHasSavedBindingV139 );
+			break;
+		case 910098:
+			Label = "use";
+			UE1AndroidTouchDirectSemanticPressV138( Viewport, IK_UnknownF4, "InventoryActivate", GAndroidTouchDirectUseV136, bPressed );
 			break;
 	}
 

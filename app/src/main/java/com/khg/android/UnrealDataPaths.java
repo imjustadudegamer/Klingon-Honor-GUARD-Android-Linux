@@ -756,7 +756,7 @@ final class UnrealDataPaths {
         {"MouseX","Axis aMouseX Speed=6.0"},{"MouseY","Axis aMouseY Speed=6.0"},
         {"W","MoveForward"},{"S","MoveBackward"},{"A","StrafeLeft"},{"D","StrafeRight"},
         {"Space","Jump"},{"C","Duck"},{"G","Grab"},
-        {"Joy1","Jump"},{"Joy2","Duck"},{"Joy3","Use"},{"Joy4","NextWeapon"},{"Joy5","ActivateTranslator"},
+        {"Joy1","Jump"},{"Joy2","Duck"},{"Joy3","InventoryActivate"},{"Joy4","NextWeapon"},{"Joy5","ActivateTranslator"},
         {"Joy8","Duck"},{"Joy9","CenterView"},{"Joy10","PrevWeapon"},{"Joy11","NextWeapon"},
         {"Joy12","AltFire"},{"Joy13","Fire"},{"Joy14","TurnLeft"},{"Joy15","TurnRight"},{"Joy16","LookUp"},
         {"JoyX","Axis aStrafe Speed=1"},{"JoyY","Axis aBaseY Speed=1"},
@@ -799,6 +799,12 @@ final class UnrealDataPaths {
         try {
             String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
             String p = text;
+            // UNREAL_ANDROID_INVENTORY_USE_BINDING_FIX_V155: older builds shipped
+            // Joy3=Use, but UE1 has no "Use" exec command (the inventory action is
+            // InventoryActivate, matching retail default.ini). Heal ONLY that exact
+            // broken value so player rebinds are preserved.
+            if ("Use".equalsIgnoreCase(getIniValue(p, "Engine.Input", "Joy3")))
+                p = setIniValue(p, "Engine.Input", "Joy3", "InventoryActivate");
             for (String[] kv : DEFAULT_INPUT_BINDINGS)
                 p = setIniValueIfAbsent(p, "Engine.Input", kv[0], kv[1]);
             if (!p.equals(text)) {
