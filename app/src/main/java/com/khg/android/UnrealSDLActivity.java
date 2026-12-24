@@ -1005,8 +1005,8 @@ public class UnrealSDLActivity extends SDLActivity implements InputManager.Input
                     menuNavDir = 0;
                 }
             } else {
-                lx = analogValue(dx, radius, 0.075f, 0.85f);
-                ly = analogValue(dy, radius, 0.075f, 0.85f);
+                lx = analogValue(dx, radius, 0.075f, 1.0f); // full touch tilt = full walk speed
+                ly = analogValue(dy, radius, 0.075f, 1.0f);
                 sendNativeMotion();
             }
             lastTouchMs = now;

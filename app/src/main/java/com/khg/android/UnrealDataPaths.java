@@ -902,6 +902,7 @@ final class UnrealDataPaths {
             patched = setIniValue(patched, "NSDLDrv.NSDLClient", "UseJoystick", "True");
             patched = setIniValue(patched, "NSDLDrv.NSDLClient", "AndroidNativeController", "True");
             patched = setIniValue(patched, "NSDLDrv.NSDLClient", "AndroidNativeDirectInput", "True"); // UNREAL_ANDROID_CONFIG_PRESERVE_V139
+            patched = setIniValueIfAbsent(patched, "NSDLDrv.NSDLClient", "AndroidFrameCapFps", "60"); // UE1_ANDROID_FPS_MODE_V156
             // UNREAL_ANDROID_RIGHTSTICK_DEFAULT_SENSITIVITY_V126: this launch-time patcher is the CANONICAL
             // controller default, applied to Unreal.ini (the single engine config file). An earlier build
             // force-pinned RightStickScale at 1.00 — silently capping look sensitivity no matter what the ini

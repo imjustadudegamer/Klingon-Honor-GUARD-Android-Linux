@@ -47,6 +47,7 @@ void UNSDLClient::InternalClassInitializer( UClass* Class )
 		new(Class, "ScaleRUV",          RF_Public)UFloatProperty(CPP_PROPERTY(ScaleRUV),         "Joystick", CPF_Config );
 		new(Class, "Gamma",             RF_Public)UFloatProperty(CPP_PROPERTY(Gamma),            "Display",  CPF_Config );
 		new(Class, "AndroidResolutionMode", RF_Public)UIntProperty(CPP_PROPERTY(AndroidResolutionMode), "Display", CPF_Config ); // UE1_ANDROID_RESOLUTION_MENU_NATIVE_FIXED_CLEAN_V83
+		new(Class, "AndroidFrameCapFps", RF_Public)UIntProperty(CPP_PROPERTY(AndroidFrameCapFps), "Display", CPF_Config ); // UE1_ANDROID_FPS_MODE_V156
 		new(Class, "AndroidNativeController", RF_Public)UBoolProperty(CPP_PROPERTY(AndroidNativeController), "Joystick", CPF_Config ); // ANDROID_NATIVE_CONTROLLER_BACKEND_V88
 		new(Class, "AndroidNativeDirectInput", RF_Public)UBoolProperty(CPP_PROPERTY(AndroidNativeDirectInput), "Joystick", CPF_Config ); // UNREAL_ANDROID_CONTROLLER_DIRECT_V122
 		new(Class, "AndroidNativeRightStickScale", RF_Public)UFloatProperty(CPP_PROPERTY(AndroidNativeRightStickScale), "Joystick", CPF_Config ); // ANDROID_CONTROLLER_NATIVE_SENSITIVITY_V88
@@ -75,6 +76,7 @@ UNSDLClient::UNSDLClient()
 	ScaleRUV = 100.f;
 	Gamma = 1.0f;
 	AndroidResolutionMode = 0; // UE1_ANDROID_RESOLUTION_MENU_NATIVE_FIXED_CLEAN_V83
+	AndroidFrameCapFps = KHG_FRAME_CAP_FPS; // UE1_ANDROID_FPS_MODE_V156 (60 default; 120 selectable in AUDIO/VIDEO)
 	AndroidNativeController = true; // ANDROID_NATIVE_CONTROLLER_BACKEND_V88
 	AndroidNativeDirectInput = true; // UNREAL_ANDROID_CONTROLLER_DIRECT_V122
 	AndroidNativeRightStickScale = 2.00f; // UNREAL_ANDROID_RIGHTSTICK_DEFAULT_SENSITIVITY_V152 (lowered from 3.00 — right-stick look was too fast; ini-tunable in [NSDLDrv.NSDLClient])
@@ -100,6 +102,13 @@ void UNSDLClient::Init( UEngine* InEngine )
 
 	// Init base.
 	UClient::Init( InEngine );
+
+	// Apply the configured Android frame cap (60 or 120). Normalise unknown
+	// values to the 60 FPS default; the in-game VIDEO menu toggles this live.
+	if( AndroidFrameCapFps != 120 )
+		AndroidFrameCapFps = KHG_FRAME_CAP_FPS;
+	KhgSetFrameCapFps( AndroidFrameCapFps );
+	debugf( NAME_Init, "Android frame cap: %i FPS", AndroidFrameCapFps );
 
 	Controller = NULL;
 

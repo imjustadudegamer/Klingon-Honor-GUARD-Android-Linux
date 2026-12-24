@@ -485,7 +485,16 @@ static UBOOL UE1AndroidNativeBindingIsDuckV142( UNSDLViewport* Viewport, INT Key
 	return UE1AndroidNativeBindingStartsWithAliasV96( *Viewport->Input->Bindings[Key], "Duck" );
 }
 
-static FLOAT UE1AndroidNativeSmoothRightStickAxisV116( INT Axis, FLOAT Target )
+static UBOOL UE1AndroidLeftStickAnalogAvailableV156( UNSDLViewport* Viewport )
+{
+	// Left stick uses JoyX/JoyY analogue axes when those bindings exist.
+	if( !Viewport || !Viewport->Input )
+		return 0;
+	return Viewport->Input->Bindings[IK_JoyX].Length() > 0
+		&& Viewport->Input->Bindings[IK_JoyY].Length() > 0;
+}
+
+static FLOAT UE1AndroidNativeSmoothRightStickAxisV116( INT Axis, FLOAT Target, FLOAT DeltaTime )
 {
 	// ANDROID_RIGHT_STICK_JITTER_HYSTERESIS_V120
 	// Native Android already applies the configured right-stick deadzone and
@@ -534,9 +543,12 @@ static FLOAT UE1AndroidNativeSmoothRightStickAxisV116( INT Axis, FLOAT Target )
 		// deflection. Was a near-flat Alpha=0.34 (~7 frames / ~115ms to settle => visibly laggy aim). Now
 		// Alpha ramps 0.45 at the edge -> 0.95 by ~0.27 deflection (~1 frame), and a fast flick (frame
 		// delta > 0.30) snaps instantly. Kills the aim latency while keeping the edge jitter suppressed.
+		// Time-normalise the 60 Hz-authored alpha for the current FPS.
 		const FLOAT Edge  = Clamp( ( AbsTarget - ReleaseThreshold ) / 0.25f, 0.0f, 1.0f );
 		const FLOAT Delta = Abs( Target - Filtered );
-		const FLOAT Alpha = ( Delta > 0.30f ) ? 1.0f : ( 0.45f + 0.50f * Edge );
+		const FLOAT Alpha60 = ( Delta > 0.30f ) ? 1.0f : ( 0.45f + 0.50f * Edge );
+		const FLOAT FrameScale = Clamp( DeltaTime * 60.0f, 0.25f, 4.0f );
+		const FLOAT Alpha = ( Alpha60 >= 1.0f ) ? 1.0f : ( 1.0f - (FLOAT)pow( 1.0f - Alpha60, FrameScale ) );
 		Filtered += ( Target - Filtered ) * Alpha;
 	}
 
@@ -1379,6 +1391,95 @@ static UBOOL UE1AndroidPatchVideoMenuCosmetics()
 	unguard;
 }
 
+static const char* UE1AndroidFrameCapLabelV156( INT Fps )
+{
+	return Fps == 120 ? "120 FPS" : "60 FPS";
+}
+
+static void UE1AndroidPatchKlingonVideoMenuOnObject( UObject* Object, UProperty* MenuLengthProperty, UProperty* SelectionProperty, UProperty* MenuListProperty, UProperty* HelpMessageProperty, UProperty* MenuValuesProperty )
+{
+	if( !Object )
+		return;
+	UE1AndroidSetIntPropertyValue( Object, MenuLengthProperty, 8 );
+	UE1AndroidClampMenuSelection( Object, SelectionProperty, 8 );
+	UE1AndroidSetFixedStringArrayElement( Object, MenuListProperty, 8, "FRAME RATE" );
+	UE1AndroidSetFixedStringArrayElement( Object, HelpMessageProperty, 8, "CHOOSE 60 OR 120 FPS. 120 FPS LOWERS INPUT LATENCY ON HIGH-REFRESH DISPLAYS." );
+	UE1AndroidSetFixedStringArrayElement( Object, MenuValuesProperty, 8, UE1AndroidFrameCapLabelV156( KhgGetFrameCapFps() ) );
+}
+
+static UBOOL UE1AndroidPatchKlingonVideoMenu()
+{
+	guard(UE1AndroidPatchKlingonVideoMenu);
+
+	UClass* MenuClass = ::FindObject<UClass>( ANY_PACKAGE, "KlingonMenuVideo" );
+	if( !MenuClass )
+		return 0;
+	UProperty* MenuLengthProperty = FindField<UProperty>( MenuClass, "MenuLength" );
+	UProperty* SelectionProperty  = FindField<UProperty>( MenuClass, "Selection" );
+	UProperty* MenuListProperty   = FindField<UProperty>( MenuClass, "MenuList" );
+	UProperty* HelpMessageProperty = FindField<UProperty>( MenuClass, "HelpMessage" );
+	UProperty* MenuValuesProperty = FindField<UProperty>( MenuClass, "MenuValues" );
+	if( !MenuLengthProperty || !MenuListProperty || !HelpMessageProperty || !MenuValuesProperty )
+		return 0;
+
+	UE1AndroidPatchKlingonVideoMenuOnObject( MenuClass->GetDefaultObject(), MenuLengthProperty, SelectionProperty, MenuListProperty, HelpMessageProperty, MenuValuesProperty );
+	for( TObjectIterator<UObject> It; It; ++It )
+	{
+		if( It->IsA( MenuClass ) )
+			UE1AndroidPatchKlingonVideoMenuOnObject( *It, MenuLengthProperty, SelectionProperty, MenuListProperty, HelpMessageProperty, MenuValuesProperty );
+	}
+	debugf( NAME_Log, "Android KlingonMenuVideo: added FRAME RATE row (MenuLength=8)" );
+	return 1;
+
+	unguard;
+}
+
+static void UE1AndroidSyncKlingonVideoMenuFpsRow( UNSDLViewport* Viewport )
+{
+	AMenu* Menu = UE1AndroidGetActiveMenu( Viewport );
+	if( !UE1AndroidMenuIsExactClass( Menu, "KlingonMenuVideo" ) )
+		return;
+	UProperty* MenuValuesProperty = FindField<UProperty>( Menu->GetClass(), "MenuValues" );
+	if( MenuValuesProperty )
+		UE1AndroidSetFixedStringArrayElement( Menu, MenuValuesProperty, 8, UE1AndroidFrameCapLabelV156( KhgGetFrameCapFps() ) );
+}
+
+static void UE1AndroidApplyFrameCapV156( UNSDLViewport* Viewport, AMenu* Menu, INT NewFps )
+{
+	if( NewFps != 120 )
+		NewFps = 60;
+	KhgSetFrameCapFps( NewFps );
+	UNSDLClient* NSDLClientPtr = Viewport ? Viewport->GetNSDLClient() : NULL;
+	if( NSDLClientPtr )
+		NSDLClientPtr->AndroidFrameCapFps = NewFps;
+	char Value[16];
+	appSprintf( Value, "%i", NewFps );
+	GConfigCache.SetString( "NSDLDrv.NSDLClient", "AndroidFrameCapFps", Value );
+	if( NSDLClientPtr )
+		NSDLClientPtr->SaveConfig();
+	GConfigCache.SaveAllConfigs();
+	if( Menu )
+	{
+		UProperty* MenuValuesProperty = FindField<UProperty>( Menu->GetClass(), "MenuValues" );
+		if( MenuValuesProperty )
+			UE1AndroidSetFixedStringArrayElement( Menu, MenuValuesProperty, 8, UE1AndroidFrameCapLabelV156( NewFps ) );
+	}
+	debugf( NAME_Log, "Android frame cap set to %i FPS", NewFps );
+}
+
+static UBOOL UE1AndroidHandleVideoMenuInput( UNSDLViewport* Viewport, INT iKey, EInputAction Action )
+{
+	if( Action != IST_Press || ( iKey != IK_Left && iKey != IK_Right && iKey != IK_Enter ) )
+		return 0;
+	AMenu* Menu = UE1AndroidGetActiveMenu( Viewport );
+	if( !UE1AndroidMenuIsExactClass( Menu, "KlingonMenuVideo" ) )
+		return 0;
+	if( Menu->Selection != 8 )
+		return 0;
+	UE1AndroidApplyFrameCapV156( Viewport, Menu, KhgGetFrameCapFps() == 120 ? 60 : 120 );
+	return 1;
+}
+
 static void UE1AndroidPatchJoinMenuOnObject( UObject* Object, UProperty* MenuLengthProperty, UProperty* SelectionProperty, UProperty* MenuListProperty, UProperty* HelpMessageProperty )
 {
 	guard(UE1AndroidPatchJoinMenuOnObject);
@@ -1490,6 +1591,7 @@ static void UE1AndroidRefreshRuntimeMenuPatches()
 	static UBOOL JoinMenuPatched     = 0;
 	static UBOOL ServerMenuPatched   = 0;
 	static UBOOL PlayerMenuPatched   = 0;
+	static UBOOL KlingonVideoPatched = 0;
 
 	// AUDIO/VIDEO: hide the bottom Sound Quality entry. MenuLength=6 keeps
 	// Brightness, Toggle Gamma, Select Resolution, Texture Detail, Music Volume
@@ -1500,6 +1602,8 @@ static void UE1AndroidRefreshRuntimeMenuPatches()
 		VideoMenuPatched = UE1AndroidPatchMenuClassLengthAndTail( "UnrealVideoMenu", 6, 7 );
 	if( !VideoMenuCosmetics )
 		VideoMenuCosmetics = UE1AndroidPatchVideoMenuCosmetics();
+	if( !KlingonVideoPatched )
+		KlingonVideoPatched = UE1AndroidPatchKlingonVideoMenu();
 
 	// MULTIPLAYER / JOIN: hide favorites and the obsolete Epic server list,
 	// rename Open to direct IP connect, while preserving the stock hardcoded
@@ -2365,6 +2469,7 @@ void UNSDLViewport::Repaint()
 	guard(UNSDLViewport::Repaint);
 #if defined(PLATFORM_ANDROID) || defined(UNREAL_ANDROID) || defined(__ANDROID__)
 	UE1AndroidRefreshRuntimeMenuPatches();
+	UE1AndroidSyncKlingonVideoMenuFpsRow( this );
 #endif
 	if( !OnHold && RenDev && SizeX && SizeY )
 	{
@@ -2551,6 +2656,8 @@ UBOOL UNSDLViewport::CauseInputEvent( INT iKey, EInputAction Action, FLOAT Delta
 		// Class row is handled natively because the compiled Unreal.u cannot be
 		// changed safely on-device.
 		if( UE1AndroidHandlePlayerSetupClassInput( this, iKey, Action ) )
+			return 1;
+		if( UE1AndroidHandleVideoMenuInput( this, iKey, Action ) )
 			return 1;
 
 		// v85: UI-only key-capture bridge. Do not alter gameplay input.
@@ -3175,31 +3282,45 @@ UBOOL UNSDLViewport::TickInput()
 				NativeAxisValues[SDL_CONTROLLER_AXIS_TRIGGERLEFT] = UE1AndroidNativeTriggerToAxis( NE.AxisLTrigger, NE.AxisBrake, NativeTriggerDeadzone );
 				NativeAxisValues[SDL_CONTROLLER_AXIS_TRIGGERRIGHT] = UE1AndroidNativeTriggerToAxis( NE.AxisRTrigger, NE.AxisGas, NativeTriggerDeadzone );
 
+				const UBOOL bNativeAnalogLeft = bAndroidNativeDirectInput && UE1AndroidLeftStickAnalogAvailableV156( this );
 				if( bAndroidNativeDirectInput )
 				{
-					// UNREAL_ANDROID_CONTROLLER_DIRECT_V122
-					// UT99-style gameplay: left stick -> keyboard movement at a clear threshold, triggers -> mouse buttons; bypasses weak JoyAxis scale/config so full-speed run/strafe is consistent across Retroid, OUYA and pads.
+					// Direct mode: analogue left stick, triggers -> mouse buttons.
 					const INT MovePressThreshold = (INT)( 0.35f * 32767.0f );
 					const INT MoveReleaseThreshold = (INT)( 0.25f * 32767.0f );
 					const INT TriggerPressThreshold = JoyAxisPressThreshold;
 					const INT TriggerReleaseThreshold = GAndroidNativeAxisReleaseThreshold;
 
-					UE1AndroidNativeDirectPressMappedV123( this, IK_UnknownDA, IK_W, GAndroidNativeDirectMoveForward, GAndroidNativeDirectMoveForwardKey,
-						GAndroidNativeDirectMoveForward ? ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTY] <= -MoveReleaseThreshold ) : ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTY] <= -MovePressThreshold ) );
-					UE1AndroidNativeDirectPressMappedV123( this, IK_UnknownDF, IK_S, GAndroidNativeDirectMoveBackward, GAndroidNativeDirectMoveBackwardKey,
-						GAndroidNativeDirectMoveBackward ? ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTY] >= MoveReleaseThreshold ) : ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTY] >= MovePressThreshold ) );
-					UE1AndroidNativeDirectPressMappedV123( this, IK_UnknownD8, IK_A, GAndroidNativeDirectStrafeLeft, GAndroidNativeDirectStrafeLeftKey,
-						GAndroidNativeDirectStrafeLeft ? ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTX] <= -MoveReleaseThreshold ) : ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTX] <= -MovePressThreshold ) );
-					UE1AndroidNativeDirectPressMappedV123( this, IK_UnknownD9, IK_D, GAndroidNativeDirectStrafeRight, GAndroidNativeDirectStrafeRightKey,
-						GAndroidNativeDirectStrafeRight ? ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTX] >= MoveReleaseThreshold ) : ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTX] >= MovePressThreshold ) );
+					if( bNativeAnalogLeft )
+					{
+						// Release legacy digital move keys.
+						UE1AndroidNativeDirectPressMappedV123( this, IK_UnknownDA, IK_W, GAndroidNativeDirectMoveForward, GAndroidNativeDirectMoveForwardKey, 0 );
+						UE1AndroidNativeDirectPressMappedV123( this, IK_UnknownDF, IK_S, GAndroidNativeDirectMoveBackward, GAndroidNativeDirectMoveBackwardKey, 0 );
+						UE1AndroidNativeDirectPressMappedV123( this, IK_UnknownD8, IK_A, GAndroidNativeDirectStrafeLeft, GAndroidNativeDirectStrafeLeftKey, 0 );
+						UE1AndroidNativeDirectPressMappedV123( this, IK_UnknownD9, IK_D, GAndroidNativeDirectStrafeRight, GAndroidNativeDirectStrafeRightKey, 0 );
+					}
+					else
+					{
+						UE1AndroidNativeDirectPressMappedV123( this, IK_UnknownDA, IK_W, GAndroidNativeDirectMoveForward, GAndroidNativeDirectMoveForwardKey,
+							GAndroidNativeDirectMoveForward ? ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTY] <= -MoveReleaseThreshold ) : ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTY] <= -MovePressThreshold ) );
+						UE1AndroidNativeDirectPressMappedV123( this, IK_UnknownDF, IK_S, GAndroidNativeDirectMoveBackward, GAndroidNativeDirectMoveBackwardKey,
+							GAndroidNativeDirectMoveBackward ? ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTY] >= MoveReleaseThreshold ) : ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTY] >= MovePressThreshold ) );
+						UE1AndroidNativeDirectPressMappedV123( this, IK_UnknownD8, IK_A, GAndroidNativeDirectStrafeLeft, GAndroidNativeDirectStrafeLeftKey,
+							GAndroidNativeDirectStrafeLeft ? ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTX] <= -MoveReleaseThreshold ) : ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTX] <= -MovePressThreshold ) );
+						UE1AndroidNativeDirectPressMappedV123( this, IK_UnknownD9, IK_D, GAndroidNativeDirectStrafeRight, GAndroidNativeDirectStrafeRightKey,
+							GAndroidNativeDirectStrafeRight ? ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTX] >= MoveReleaseThreshold ) : ( NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTX] >= MovePressThreshold ) );
+					}
 
 					UE1AndroidNativeDirectPressMappedV123( this, IK_Joy13, IK_LeftMouse, GAndroidNativeDirectFire, GAndroidNativeDirectFireKey,
 						GAndroidNativeDirectFire ? ( NativeAxisValues[SDL_CONTROLLER_AXIS_TRIGGERRIGHT] >= TriggerReleaseThreshold ) : ( NativeAxisValues[SDL_CONTROLLER_AXIS_TRIGGERRIGHT] >= TriggerPressThreshold ) );
 					UE1AndroidNativeDirectPressMappedV123( this, IK_Joy12, IK_RightMouse, GAndroidNativeDirectAltFire, GAndroidNativeDirectAltFireKey,
 						GAndroidNativeDirectAltFire ? ( NativeAxisValues[SDL_CONTROLLER_AXIS_TRIGGERLEFT] >= TriggerReleaseThreshold ) : ( NativeAxisValues[SDL_CONTROLLER_AXIS_TRIGGERLEFT] >= TriggerPressThreshold ) );
 
-					NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTX] = 0;
-					NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTY] = 0;
+					if( !bNativeAnalogLeft )
+					{
+						NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTX] = 0;
+						NativeAxisValues[SDL_CONTROLLER_AXIS_LEFTY] = 0;
+					}
 					NativeAxisValues[SDL_CONTROLLER_AXIS_TRIGGERLEFT] = 0;
 					NativeAxisValues[SDL_CONTROLLER_AXIS_TRIGGERRIGHT] = 0;
 				}
@@ -3238,12 +3359,23 @@ UBOOL UNSDLViewport::TickInput()
 
 					if( Axis == SDL_CONTROLLER_AXIS_LEFTX || Axis == SDL_CONTROLLER_AXIS_LEFTY || Axis == SDL_CONTROLLER_AXIS_RIGHTX || Axis == SDL_CONTROLLER_AXIS_RIGHTY )
 					{
+						const UBOOL bSkipDigitalLeft = bNativeAnalogLeft
+							&& ( Axis == SDL_CONTROLLER_AXIS_LEFTX || Axis == SDL_CONTROLLER_AXIS_LEFTY );
 						for( INT DirIndex=0; DirIndex<2; ++DirIndex )
 						{
 							const INT Direction = DirIndex == 0 ? -1 : 1;
 							const BYTE DirKey = UE1AndroidNativeDirectionalAxisKey( Axis, Direction );
 							if( DirKey == IK_None )
 								continue;
+							if( bSkipDigitalLeft )
+							{
+								if( GAndroidNativeAxisDirPressed[Axis][DirIndex] )
+								{
+									GAndroidNativeAxisDirPressed[Axis][DirIndex] = 0;
+									CauseInputEvent( DirKey, IST_Release );
+								}
+								continue;
+							}
 							const INT DirValue = Direction < 0 ? -NewValue : NewValue;
 							const char* DirBinding = ( Input && DirKey > 0 && DirKey < IK_MAX && Input->Bindings[DirKey].Length() ) ? *Input->Bindings[DirKey] : NULL;
 							const UBOOL bAndroidRightStickAnalogOnlyV119 = ( Axis == SDL_CONTROLLER_AXIS_RIGHTX || Axis == SDL_CONTROLLER_AXIS_RIGHTY ); // ANDROID_RIGHT_STICK_ANALOG_ONLY_V119
@@ -3315,7 +3447,7 @@ UBOOL UNSDLViewport::TickInput()
 			{
 				// ANDROID_RIGHT_STICK_SMOOTHING_TOGGLE_V129: jitter low-pass; ini AndroidNativeRightStickSmoothing=False bypasses it for a raw, maximally-responsive look.
 				if( !Client || Client->AndroidNativeRightStickSmoothing )
-					AxisOutputValue = UE1AndroidNativeSmoothRightStickAxisV116( i, AxisOutputValue );
+					AxisOutputValue = UE1AndroidNativeSmoothRightStickAxisV116( i, AxisOutputValue, DeltaTime );
 				// ANDROID_RIGHT_STICK_FRAMEPACED_LOOK_V121
 				// Do not feed native right-stick look through the generic JoyAxis loop below:
 				// that path multiplies by live DeltaTime and can make steady rotation look
@@ -3348,11 +3480,18 @@ UBOOL UNSDLViewport::TickInput()
 #if defined(PLATFORM_ANDROID) || defined(UNREAL_ANDROID) || defined(__ANDROID__)
 			if( bAndroidNativeController && ( i == SDL_CONTROLLER_AXIS_LEFTX || i == SDL_CONTROLLER_AXIS_LEFTY ) )
 			{
-				// ANDROID_NATIVE_CONTROLLER_LEFT_STICK_SMOOTHER_LINEAR_V100
-				// Straight linear ramp. The responsiveness multiplier is now ini-tunable
-				// (ANDROID_LEFTSTICK_NATIVE_SENSITIVITY_V127) like the right stick — default 3.5,
-				// clamp 0.05..4.0 (was a hardcoded 1.35f).
-				Scale *= ( Client ? Clamp( Client->AndroidNativeLeftStickScale, 0.05f, 16.0f ) : 3.50f );
+				// Linear left stick; direct mode calibrated to full-walk accel.
+				if( bAndroidNativeDirectInput && UE1AndroidLeftStickAnalogAvailableV156( this ) )
+				{
+					const FLOAT ScaleXYZ = Client ? Max( Client->ScaleXYZ, 1.0f ) : 100.0f;
+					const FLOAT PerUnitScale = ScaleXYZ * Abs( JoyAxisDefaultScale[i] ) * 0.01f * 20.0f * 0.4f;
+					const FLOAT Calibration = ( PerUnitScale > 0.0001f ) ? ( KHG_ANALOG_FULL_MOVE_ACCEL / PerUnitScale ) : 5.0f;
+					Scale *= Calibration;
+				}
+				else
+				{
+					Scale *= ( Client ? Clamp( Client->AndroidNativeLeftStickScale, 0.05f, 16.0f ) : 3.50f );
+				}
 			}
 			if( bAndroidNativeController && ( i == SDL_CONTROLLER_AXIS_RIGHTX || i == SDL_CONTROLLER_AXIS_RIGHTY ) )
 			{
@@ -3413,12 +3552,14 @@ UBOOL UNSDLViewport::TickInput()
 		const FLOAT MouseSensitivity = Actor ? Actor->MouseSensitivity : 3.0f;
 		const FLOAT MouseFactor = Clamp( MouseSensitivity / 4.0f, 0.20f, 3.00f );
 		const FLOAT NativeRightStickScale = Client ? Clamp( Client->AndroidNativeRightStickScale, 0.05f, 16.0f ) : 2.00f;
+		// Frame-rate normalise look to the 60 FPS-authored constants.
+		const FLOAT LookFrameScale = Clamp( DeltaTime * 60.0f, 0.25f, 2.0f );
 		const FLOAT LookScaleX = bAndroidNativeDirectInput
-			? ( 11.5f * NativeRightStickScale * MouseFactor )
-			: ( ( Client ? Client->ScaleRUV : 100.0f ) * JoyAxisDefaultScale[SDL_CONTROLLER_AXIS_RIGHTX] * FixedLookFrame * NativeRightStickScale * MouseFactor );
+			? ( 11.5f * NativeRightStickScale * MouseFactor * LookFrameScale )
+			: ( ( Client ? Client->ScaleRUV : 100.0f ) * JoyAxisDefaultScale[SDL_CONTROLLER_AXIS_RIGHTX] * FixedLookFrame * NativeRightStickScale * MouseFactor * LookFrameScale );
 		const FLOAT LookScaleY = bAndroidNativeDirectInput
-			? ( 9.0f * NativeRightStickScale * MouseFactor )
-			: ( ( Client ? Client->ScaleRUV : 100.0f ) * JoyAxisDefaultScale[SDL_CONTROLLER_AXIS_RIGHTY] * FixedLookFrame * NativeRightStickScale * MouseFactor );
+			? ( 9.0f * NativeRightStickScale * MouseFactor * LookFrameScale )
+			: ( ( Client ? Client->ScaleRUV : 100.0f ) * JoyAxisDefaultScale[SDL_CONTROLLER_AXIS_RIGHTY] * FixedLookFrame * NativeRightStickScale * MouseFactor * LookFrameScale );
 
 		const FLOAT DX = Clamp( AndroidFramePacedRightLookX * LookScaleX, -180.0f, 180.0f );
 		// [KHG] Twin-stick convention (right stick up = look up): Android AXIS_RZ / SDL RIGHTY report +ve pulled DOWN, so negate Y to match the touch-look path and standard controller-shooter feel.

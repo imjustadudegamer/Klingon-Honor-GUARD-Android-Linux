@@ -3,6 +3,20 @@
 Release notes for the Android port. The GitHub Releases page has the signed APKs
 and the per-release summaries; this file records the source-level changes.
 
+## Unreleased
+
+- **Analogue left stick.** Movement now follows stick tilt linearly (physical pad and on-screen
+  stick); `physWalking` scales ground speed by stick deflection instead of using the old
+  full-speed `LJoy*` threshold keys. Requires no game-data changes.
+- **Frame-rate-independent look.** Right-stick aim is time-normalised so 60 and 120 FPS have
+  the same turn speed; the optional smoothing filter is normalised too.
+- **60/120 FPS mode.** New FRAME RATE row in OPTIONS → AUDIO/VIDEO, persisted as
+  `AndroidFrameCapFps` in `Unreal.ini`. Animation, physics and timed game effects remain
+  time-based at both caps.
+- **Larger responsive notifications.** White pickup/key-card/door messages scale with screen
+  height and render larger on high-resolution displays.
+- **Touch stick.** Full touch-stick deflection now reaches full walk speed.
+
 ## 1.1.1
 
 Bug-fix release for 1.1.0. No save-format or game-data-layout changes; saves

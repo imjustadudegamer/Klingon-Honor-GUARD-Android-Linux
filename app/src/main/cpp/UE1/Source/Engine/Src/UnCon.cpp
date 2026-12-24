@@ -6,6 +6,30 @@
 #include "EnginePrivate.h"
 #include "UnRender.h"
 
+#ifdef PLATFORM_ANDROID
+extern FLOAT AndroidCanvasUIScale();
+extern void AndroidSetCanvasTextScale( FLOAT Scale );
+
+static FLOAT UE1AndroidConsolePopupScale( UCanvas* Canvas, UFont* Font )
+{
+	if( !Canvas || !Canvas->Frame )
+		return 1.0f;
+	INT GlyphHeight = 12;
+	if( Font && Font->Characters.Num() > 65 )
+	{
+		const INT H = Font->Characters( 65 ).VSize;
+		if( H > 0 )
+			GlyphHeight = H;
+	}
+	const FLOAT BasePx = ::Max( 1.0f, GlyphHeight * AndroidCanvasUIScale() );
+	const FLOAT TargetPx = Canvas->Frame->Y * 0.045f;
+	FLOAT Scale = TargetPx / BasePx;
+	if( Scale < 1.25f ) Scale = 1.25f;
+	if( Scale > 4.0f )  Scale = 4.0f;
+	return Scale;
+}
+#endif
+
 /*------------------------------------------------------------------------------
 	UConsole object implementation.
 ------------------------------------------------------------------------------*/
@@ -229,7 +253,12 @@ void UConsole::PostRender( FSceneNode* Frame )
 				iLine = (iLine-1+MAX_LINES)%MAX_LINES;
 			}
 			Viewport->Canvas->CurX = 4;
+#ifdef PLATFORM_ANDROID
+			AndroidSetCanvasTextScale( UE1AndroidConsolePopupScale( Viewport->Canvas, Viewport->Canvas->MedFont ) );
+			Viewport->Canvas->CurY = Viewport->Canvas->ClipY * 0.015f;
+#else
 			Viewport->Canvas->CurY = 2;
+#endif
 			Viewport->Canvas->WrappedPrintf( Viewport->Canvas->MedFont, 1, "%s", MsgText[iLine] );
 			if ( TextLines > 1 )
 			{
@@ -240,9 +269,14 @@ void UConsole::PostRender( FSceneNode* Frame )
 						break;
 					iLine = (iLine-1+MAX_LINES)%MAX_LINES;
 				}
+#ifndef PLATFORM_ANDROID
 				Viewport->Canvas->CurY = 12;
+#endif
 				Viewport->Canvas->WrappedPrintf( Viewport->Canvas->MedFont, 1, "%s", MsgText[iLine] );
 			}
+#ifdef PLATFORM_ANDROID
+			AndroidSetCanvasTextScale( 1.0f );
+#endif
 		}
 		if( GetMainFrame()->Node && GetMainFrame()->Node->GetFName()=="Typing" )
 		{

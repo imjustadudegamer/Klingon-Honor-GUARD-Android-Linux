@@ -84,6 +84,16 @@ static FLOAT AndroidCanvasScale()
 	}
 	return Scale;
 }
+
+static FLOAT GAndroidCanvasTextScale = 1.0f;
+FLOAT AndroidCanvasUIScale()
+{
+	return AndroidCanvasScale();
+}
+void AndroidSetCanvasTextScale( FLOAT Scale )
+{
+	GAndroidCanvasTextScale = ( Scale < 0.25f ) ? 0.25f : ( Scale > 8.0f ? 8.0f : Scale );
+}
 #endif
 
 /*-----------------------------------------------------------------------------
@@ -214,6 +224,13 @@ void UCanvas::StrLen
 		}
 	}
 	YL += SpaceY;
+#ifdef PLATFORM_ANDROID
+	if( GAndroidCanvasTextScale != 1.0f )
+	{
+		XL = (INT)( XL * GAndroidCanvasTextScale );
+		YL = (INT)( YL * GAndroidCanvasTextScale );
+	}
+#endif
 
 	unguard;
 }
@@ -299,12 +316,13 @@ static inline void DrawChar( UCanvas* Canvas, FTextureInfo& Info, INT X, INT Y, 
 	// UV range must remain original. Rev24 scaled X/Y but the renderer still
 	// used UL/VL as the screen size, causing tiny letters with huge spacing.
 	const FLOAT AndroidUIScale = AndroidCanvasScale();
-	if( AndroidUIScale != 1.0f )
+	const FLOAT AndroidTextScale = GAndroidCanvasTextScale;
+	if( AndroidUIScale != 1.0f || AndroidTextScale != 1.0f )
 	{
 		X  = (INT)( X  * AndroidUIScale );
 		Y  = (INT)( Y  * AndroidUIScale );
-		XL = (INT)( XL * AndroidUIScale );
-		YL = (INT)( YL * AndroidUIScale );
+		XL = (INT)( XL * AndroidUIScale * AndroidTextScale );
+		YL = (INT)( YL * AndroidUIScale * AndroidTextScale );
 	}
 #endif
 	// Reject.
@@ -350,7 +368,11 @@ void VARARGS UCanvas::Printf
 		//	debugf("%i",*C);
 		FFontCharacter& Char = Font->Characters( *c );
 		DrawChar( this, Info, OrgX+X, OrgY+Y, Char.USize, Char.VSize, Char.StartU, Char.StartV, Char.USize, Char.VSize, DrawColor );
+#ifdef PLATFORM_ANDROID
+		X += (INT)( ( Char.USize + SpaceX ) * GAndroidCanvasTextScale );
+#else
 		X += Char.USize + SpaceX;
+#endif
 	}
 	unguard;
 }

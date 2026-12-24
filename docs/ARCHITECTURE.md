@@ -96,8 +96,9 @@ The following changes were made to bring KHG up on the Android engine. They are 
 
 ### Input
 
-- The SDL viewport maps the gamepad to a console-FPS-style layout; right-stick look and stick
-  sensitivity are ini-tunable with a low-latency look filter. See [CONTROLS.md](CONTROLS.md).
+- The SDL/native viewport maps the gamepad to a console-FPS-style layout with fully analogue
+  left-stick movement, frame-rate-independent right-stick look, and a low-latency look filter;
+  stick sensitivity and the 60/120 FPS cap are ini-tunable. See [CONTROLS.md](CONTROLS.md).
 
 ### Renderer
 

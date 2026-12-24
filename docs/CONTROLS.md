@@ -19,7 +19,7 @@ to fire). Most of the configuration is **ini-tunable with no rebuild**.
 | Key | Purpose |
 |---|---|
 | `AndroidNativeDirectInput` | Enables the native direct-stick input path. |
-| `AndroidNativeLeftStickScale` | Left-stick (movement) sensitivity multiplier. Note: movement is speed-capped, so high values saturate quickly and feel twitchy. |
+| `AndroidNativeLeftStickScale` | Legacy left-stick sensitivity multiplier (only used when `AndroidNativeDirectInput=False`). In direct mode the stick is calibrated so full tilt matches keyboard run speed and partial tilt scales walking speed linearly. |
 | `AndroidNativeRightStickScale` | Right-stick (look) sensitivity multiplier. |
 | `AndroidNativeRightStickSmoothing` | Enables the right-stick jitter low-pass (look filter). `False` = raw look; `True` = filtered. |
 | `ScaleXYZ` | Left/move axis scale. |
@@ -28,6 +28,33 @@ to fire). Most of the configuration is **ini-tunable with no rebuild**.
 
 Sensitivity values are clamped to a sane range in code. Tune them live by editing the ini and
 relaunching.
+
+### Analogue movement and look
+
+The left stick (physical pad or on-screen stick) is fully analogue: after the per-stick deadzone,
+walking/strafing speed scales linearly with stick deflection, and full tilt reaches normal run
+speed. It drives the `JoyX`/`JoyY` axis bindings and `physWalking` scales the ground speed cap by
+the movement input magnitude; the old digital `LJoy*` threshold path is only a fallback if those
+axis bindings are removed.
+
+The right stick turns at a fixed angular rate per second independent of the 60/120 FPS mode
+(and the optional jitter smoothing filter is also time-normalised). With the default
+`AndroidNativeRightStickScale=2.00` and `MouseSensitivity=4`, full tilt is about 279°/s yaw and
+218°/s pitch; the in-game mouse sensitivity and the ini scale tune it from there.
+
+### Frame rate (60/120 FPS)
+
+**OPTIONS → AUDIO/VIDEO → FRAME RATE** switches between 60 and 120 FPS (default 60). It is
+persisted as `AndroidFrameCapFps=60|120` under `[NSDLDrv.NSDLClient]` in `Unreal.ini`. The cap
+paces the Android engine loop while the swapchain stays IMMEDIATE; animation, physics, look
+input and the optional right-stick smoothing are time-based, so they run at the same speed in
+both modes.
+
+### Notification text
+
+The white pickup / locked-door status messages at the top of the screen scale with display
+height: about 4.5% of screen height (at least 1.25× the old fixed size), with the canvas text
+renderer scaling the measured glyphs and wrap width together.
 
 ### Low-latency right-stick look filter
 

@@ -423,7 +423,17 @@ void APawn::physWalking(FLOAT deltaTime, INT Iterations)
 		AccelDir = Acceleration;
 	else
 		AccelDir = Acceleration.SafeNormal();
-	calcVelocity(AccelDir, deltaTime, GroundSpeed, Region.Zone->ZoneGroundFriction, 0, 1, 0);   
+
+	// [KHG] Analogue move stick: cap ground speed by Acceleration/2400.
+	// Keyboard aliases and full stick both produce 2400; partial tilt scales it.
+	FLOAT MoveMaxSpeed = GroundSpeed;
+	if ( IsA(APlayerPawn::StaticClass) )
+	{
+		const FLOAT AccelSize = Acceleration.Size();
+		if ( AccelSize > 1.0f && AccelSize < KHG_ANALOG_FULL_MOVE_ACCEL )
+			MoveMaxSpeed *= AccelSize / KHG_ANALOG_FULL_MOVE_ACCEL;
+	}
+	calcVelocity(AccelDir, deltaTime, MoveMaxSpeed, Region.Zone->ZoneGroundFriction, 0, 1, 0);
 	
 	FVector DesiredMove = Velocity;
 	if ( IsA(APlayerPawn::StaticClass) || (Region.Zone->ZoneVelocity.SizeSquared() > 90000) )

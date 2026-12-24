@@ -157,7 +157,7 @@ INT UEngine::GetMaxTickRate()
 	// before the first present has reported its mode).
 	if( KhgPresentUsesFIFO() )
 		return 0;
-	return KHG_FRAME_CAP_FPS;
+	return KhgGetFrameCapFps();
 #else
 	return 0;
 #endif

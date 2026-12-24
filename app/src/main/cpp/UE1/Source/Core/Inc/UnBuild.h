@@ -40,6 +40,10 @@
 #ifndef KHG_FRAME_CAP_FPS
 #define KHG_FRAME_CAP_FPS 60
 #endif
+// Full-tilt move acceleration magnitude (keyboard alias + stick calibrated).
+#ifndef KHG_ANALOG_FULL_MOVE_ACCEL
+#define KHG_ANALOG_FULL_MOVE_ACCEL 2400.0f
+#endif
 #ifndef KHG_FRAME_CAP_SPIN_US
 #define KHG_FRAME_CAP_SPIN_US 500
 #endif

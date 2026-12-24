@@ -239,6 +239,9 @@ CORE_API TArray<FString> appFindFiles( const char* Spec );
 
 CORE_API void KhgSetPresentUsesFIFO( int UsesFIFO );
 CORE_API int  KhgPresentUsesFIFO();
+// Runtime Android frame cap: 60 or 120 FPS.
+CORE_API void KhgSetFrameCapFps( int Fps );
+CORE_API int  KhgGetFrameCapFps();
 
 /*-----------------------------------------------------------------------------
 	[KHG] Frame pacing clock and deadline wait.

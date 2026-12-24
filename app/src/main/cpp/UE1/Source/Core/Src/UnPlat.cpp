@@ -900,6 +900,13 @@ static std::atomic<int> GPresentUsesFIFO { 0 };
 CORE_API void KhgSetPresentUsesFIFO( int UsesFIFO ) { GPresentUsesFIFO.store( UsesFIFO ? 1 : 0, std::memory_order_relaxed ); }
 CORE_API int KhgPresentUsesFIFO() { return GPresentUsesFIFO.load( std::memory_order_relaxed ); }
 
+static std::atomic<int> GFrameCapFps { KHG_FRAME_CAP_FPS };
+CORE_API void KhgSetFrameCapFps( int Fps )
+{
+	GFrameCapFps.store( Fps == 120 ? 120 : KHG_FRAME_CAP_FPS, std::memory_order_relaxed );
+}
+CORE_API int KhgGetFrameCapFps() { return GFrameCapFps.load( std::memory_order_relaxed ); }
+
 /*-----------------------------------------------------------------------------
 	[KHG] Frame-pacing clock, deadline wait and present-block accounting.
 
