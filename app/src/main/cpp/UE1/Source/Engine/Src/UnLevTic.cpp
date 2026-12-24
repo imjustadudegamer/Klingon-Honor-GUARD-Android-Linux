@@ -49,6 +49,54 @@ struct FActorPriority
 	}
 };
 
+// Leftover below-cost ammo: fire it instead of Idle auto-switching away.
+static INT KHGWeaponIntProp( UObject* Object, UProperty* Prop )
+{
+	if( !Object || !Prop )
+		return 0;
+	const BYTE* Addr = (const BYTE*)Object + Prop->Offset;
+	if( Prop->GetSize() == 4 )
+		return *(const INT*)Addr;
+	if( Prop->GetSize() == 2 )
+		return *(const SWORD*)Addr;
+	if( Prop->GetSize() == 1 )
+		return *Addr;
+	return 0;
+}
+
+static void KHGSetWeaponIntProp( UObject* Object, UProperty* Prop, INT Value )
+{
+	if( !Object || !Prop )
+		return;
+	BYTE* Addr = (BYTE*)Object + Prop->Offset;
+	if( Prop->GetSize() == 4 )
+		*(INT*)Addr = Value;
+	else if( Prop->GetSize() == 2 )
+		*(SWORD*)Addr = (SWORD)Value;
+	else if( Prop->GetSize() == 1 )
+		*Addr = (BYTE)Value;
+}
+
+static void KHGFixWeaponPartialAmmo( AWeapon* Weapon )
+{
+	if( !Weapon || !Weapon->AmmoType )
+		return;
+	UProperty* ConsProp = FindField<UProperty>( Weapon->GetClass(), "AmmoConsumption" );
+	if( !ConsProp )
+		return;
+	INT DefaultConsumption = KHGWeaponIntProp( Weapon->GetClass()->GetDefaultObject(), ConsProp );
+	if( DefaultConsumption <= 0 )
+		DefaultConsumption = 1;
+	UObject* Ammo = (UObject*)Weapon->AmmoType;
+	UProperty* AmountProp = FindField<UProperty>( Ammo->GetClass(), "AmmoAmount" );
+	const INT AmmoAmount = KHGWeaponIntProp( Ammo, AmountProp );
+	INT EffectiveConsumption = DefaultConsumption;
+	if( AmmoAmount > 0 && AmmoAmount < DefaultConsumption )
+		EffectiveConsumption = AmmoAmount;
+	if( KHGWeaponIntProp( Weapon, ConsProp ) != EffectiveConsumption )
+		KHGSetWeaponIntProp( Weapon, ConsProp, EffectiveConsumption );
+}
+
 #ifdef PLATFORM_ANDROID // UNREAL_ANDROID_AIM_ASSIST_V096
 /*-----------------------------------------------------------------------------
 	[KHG] Soft aim-assist (view magnetism) for the touch port.
@@ -172,6 +220,14 @@ UBOOL AActor::Tick( FLOAT DeltaSeconds, ELevelTick TickType )
 	guard(AActor::Tick);
 	if( bDeleteMe )
 		return 0;
+
+	if( AWeapon* Weapon = Cast<AWeapon>( this ) )
+	{
+		APawn* OwnerPawn = Cast<APawn>( Weapon->Owner );
+		APlayerPawn* OwnerPlayer = OwnerPawn ? Cast<APlayerPawn>( OwnerPawn ) : NULL;
+		if( OwnerPlayer && OwnerPlayer->Player && OwnerPlayer->Player->IsA( UViewport::StaticClass ) )
+			KHGFixWeaponPartialAmmo( Weapon );
+	}
 
 	// Ignore actors in stasis
 	if ( bStasis 

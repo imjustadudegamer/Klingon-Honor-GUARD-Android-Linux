@@ -16,6 +16,9 @@ and the per-release summaries; this file records the source-level changes.
 - **Larger responsive notifications.** White pickup/key-card/door messages scale with screen
   height and render larger on high-resolution displays.
 - **Touch stick.** Full touch-stick deflection now reaches full walk speed.
+- **Partial-ammo auto-switch fix.** Weapons with ammo left but less than one
+  shot's cost (Disruptor Pistol recharge, Assault Disruptor leftovers) no longer
+  switch away on their own; the remaining ammo can be fired first.
 
 ## 1.1.1
 
