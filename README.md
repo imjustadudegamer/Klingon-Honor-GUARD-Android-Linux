@@ -77,6 +77,28 @@ On-screen touch controls are on by default, so you can play with no accessory at
 physical controller? Pair a Bluetooth/USB gamepad before launching — it's fully supported and
 rebindable in the in-game settings. The game runs locked to landscape.
 
+Default gamepad bindings (rebindable in **OPTIONS → CUSTOMIZE CONTROLS**):
+
+| Control | Action |
+|---|---|
+| Left stick | Move |
+| Right stick | Look |
+| Right trigger (RT) | Fire |
+| Left trigger (LT) | Alt-fire |
+| A | Jump |
+| B | Duck |
+| X | Use / activate selected inventory item |
+| Y | Next weapon |
+| Start / Back | Pause menu |
+| Left bumper (L1) | Previous weapon |
+| Right bumper (R1) | Next weapon |
+| D-pad left / right | Previous / next weapon |
+| D-pad up / down | Previous / next inventory item |
+| Left stick click (L3) | Crouch / duck toggle |
+| Right stick click (R3) | Center view |
+
+Deadzones and aim sensitivity are adjustable in **OPTIONS** without editing files.
+
 ### 4. Provide your game data (first launch)
 
 The app ships no game assets. On first launch, if no data is found, it asks for your retail

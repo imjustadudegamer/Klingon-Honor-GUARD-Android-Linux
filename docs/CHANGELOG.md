@@ -3,7 +3,10 @@
 Release notes for the Android port. The GitHub Releases page has the signed APKs
 and the per-release summaries; this file records the source-level changes.
 
-## Unreleased
+## 1.2.0
+
+Feature and control update for 1.1.1. No save-format or game-data-layout
+changes; saves and imported data carry over from 1.1.x and 1.0.x.
 
 - **Analogue left stick.** Movement now follows stick tilt linearly (physical pad and on-screen
   stick); `physWalking` scales ground speed by stick deflection instead of using the old
@@ -26,6 +29,7 @@ and the per-release summaries; this file records the source-level changes.
 - **Weapon switching safety.** Idle weapons left with `bWeaponUp=false` recover, and a
   pending switch that stalls before `DownWeapon` is completed natively. Melee weapons
   with zero normal-fire ammo cost (Daktagh/Batleth) keep their ammo on normal swings.
+- Build with NDK `29.0.14206865`; APK `versionCode 16`, `versionName 1.2.0`.
 
 ## 1.1.1
 
