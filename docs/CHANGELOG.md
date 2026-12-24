@@ -23,6 +23,9 @@ and the per-release summaries; this file records the source-level changes.
   Sensitivity rows, persisted to `Unreal.ini` and no longer overwritten on launch.
 - **HUD weapon bar.** Empty weapon slots now show the dim missing-weapon icon, while
   owned and selected weapons remain highlighted.
+- **Weapon switching safety.** Idle weapons left with `bWeaponUp=false` recover, and a
+  pending switch that stalls before `DownWeapon` is completed natively. Melee weapons
+  with zero normal-fire ammo cost (Daktagh/Batleth) keep their ammo on normal swings.
 
 ## 1.1.1
 

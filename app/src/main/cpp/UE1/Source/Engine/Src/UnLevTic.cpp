@@ -86,7 +86,11 @@ static void KHGFixWeaponPartialAmmo( AWeapon* Weapon )
 		return;
 	INT DefaultConsumption = KHGWeaponIntProp( Weapon->GetClass()->GetDefaultObject(), ConsProp );
 	if( DefaultConsumption <= 0 )
-		DefaultConsumption = 1;
+	{
+		if( KHGWeaponIntProp( Weapon, ConsProp ) != 0 )
+			KHGSetWeaponIntProp( Weapon, ConsProp, 0 );
+		return;
+	}
 	UObject* Ammo = (UObject*)Weapon->AmmoType;
 	UProperty* AmountProp = FindField<UProperty>( Ammo->GetClass(), "AmmoAmount" );
 	const INT AmmoAmount = KHGWeaponIntProp( Ammo, AmountProp );
@@ -95,6 +99,41 @@ static void KHGFixWeaponPartialAmmo( AWeapon* Weapon )
 		EffectiveConsumption = AmmoAmount;
 	if( KHGWeaponIntProp( Weapon, ConsProp ) != EffectiveConsumption )
 		KHGSetWeaponIntProp( Weapon, ConsProp, EffectiveConsumption );
+}
+
+static UBOOL KHGWeaponBoolProp( UObject* Object, const char* Name )
+{
+	UBoolProperty* Prop = FindField<UBoolProperty>( Object->GetClass(), Name );
+	if( !Prop )
+		return 0;
+	return ( *(DWORD*)( (BYTE*)Object + Prop->Offset ) & Prop->BitMask ) != 0;
+}
+
+static void KHGFixPlayerWeaponState( APlayerPawn* Player )
+{
+	if( !Player || !Player->Weapon || Player->ViewTarget )
+		return;
+	const FName PlayerState = Player->GetStateNameCpp();
+	if( PlayerState != FName("PlayerWalking") && PlayerState != FName("MagBootWalk") )
+		return;
+	if( KHGWeaponBoolProp( Player, "bHideHUD" ) )
+		return;
+
+	AWeapon* Weapon = Player->Weapon;
+	const FName WeaponState = Weapon->GetStateNameCpp();
+	if( !Weapon->bWeaponUp && WeaponState == FName("Idle") )
+		Weapon->bWeaponUp = 1;
+
+	if( Player->PendingWeapon && Player->PendingWeapon != Weapon && WeaponState != FName("DownWeapon") )
+	{
+		if( WeaponState == FName("Idle") || WeaponState == FName("Active")
+		 || WeaponState == FName("NormalFire") || WeaponState == FName("AltFiring")
+		 || WeaponState == FName("ReloadWeapon") )
+		{
+			Weapon->GotoState( FName("DownWeapon") );
+			Weapon->GotoLabel( FName("Begin") );
+		}
+	}
 }
 
 #ifdef PLATFORM_ANDROID // UNREAL_ANDROID_AIM_ASSIST_V096
@@ -227,6 +266,11 @@ UBOOL AActor::Tick( FLOAT DeltaSeconds, ELevelTick TickType )
 		APlayerPawn* OwnerPlayer = OwnerPawn ? Cast<APlayerPawn>( OwnerPawn ) : NULL;
 		if( OwnerPlayer && OwnerPlayer->Player && OwnerPlayer->Player->IsA( UViewport::StaticClass ) )
 			KHGFixWeaponPartialAmmo( Weapon );
+	}
+	else if( APlayerPawn* LocalPlayer = Cast<APlayerPawn>( this ) )
+	{
+		if( LocalPlayer->Player && LocalPlayer->Player->IsA( UViewport::StaticClass ) )
+			KHGFixPlayerWeaponState( LocalPlayer );
 	}
 
 	// Ignore actors in stasis

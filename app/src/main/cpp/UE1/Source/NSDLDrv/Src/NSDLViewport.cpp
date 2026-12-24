@@ -1611,6 +1611,8 @@ static UBOOL UE1AndroidPatchKlingonOptionsMenu()
 
 static void UE1AndroidSyncKlingonOptionsMenuValues( UNSDLViewport* Viewport )
 {
+	if( !Viewport || !Viewport->Actor || !Viewport->Actor->bShowMenu )
+		return;
 	AMenu* Menu = UE1AndroidGetActiveMenu( Viewport );
 	if( !UE1AndroidMenuIsExactClass( Menu, "KlingonMenuOptions" ) )
 		return;
@@ -1629,6 +1631,8 @@ static void UE1AndroidSyncKlingonOptionsMenuValues( UNSDLViewport* Viewport )
 static UBOOL UE1AndroidHandleKlingonOptionsControllerInput( UNSDLViewport* Viewport, INT iKey, EInputAction Action )
 {
 	if( Action != IST_Press || ( iKey != IK_Left && iKey != IK_Right && iKey != IK_Enter ) )
+		return 0;
+	if( !Viewport || !Viewport->Actor || !Viewport->Actor->bShowMenu )
 		return 0;
 	AMenu* Menu = UE1AndroidGetActiveMenu( Viewport );
 	if( !UE1AndroidMenuIsExactClass( Menu, "KlingonMenuOptions" ) )
