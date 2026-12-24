@@ -82,7 +82,7 @@ UNSDLClient::UNSDLClient()
 	AndroidNativeRightStickScale = 2.00f; // UNREAL_ANDROID_RIGHTSTICK_DEFAULT_SENSITIVITY_V152 (lowered from 3.00 — right-stick look was too fast; ini-tunable in [NSDLDrv.NSDLClient])
 	AndroidNativeLeftStickScale  = 2.50f; // ANDROID_LEFTSTICK_NATIVE_SENSITIVITY_V127 (replaces hardcoded 1.35f; ini-tunable)
 	AndroidNativeRightStickSmoothing = 1; // ANDROID_RIGHT_STICK_SMOOTHING_TOGGLE_V129 (set False in ini for raw, max-responsive look)
-	AndroidNativeLeftStickDeadzone = 0.06f; // ANDROID_NATIVE_CONTROLLER_LEFT_STICK_SMOOTHER_LINEAR_V100
+	AndroidNativeLeftStickDeadzone = 0.08f;
 	AndroidNativeRightStickDeadzone = 0.10f; // UNREAL_ANDROID_CONTROLLER_DIRECT_V122
 	AndroidNativeTriggerDeadzone = 0.12f; // ANDROID_NATIVE_CONTROLLER_DEADZONE_CURVE_V94
 	AndroidNativeAxisCurve = 1.00f; // ANDROID_NATIVE_CONTROLLER_LINEAR_AXIS_RAMP_V97

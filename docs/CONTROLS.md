@@ -29,6 +29,20 @@ to fire). Most of the configuration is **ini-tunable with no rebuild**.
 Sensitivity values are clamped to a sane range in code. Tune them live by editing the ini and
 relaunching.
 
+### In-game controller settings
+
+**OPTIONS** has four live controller rows, adjusted with Left/Right (Enter resets to default):
+
+| Row | Config key |
+|---|---|
+| `MOVE DEADZONE` | `AndroidNativeLeftStickDeadzone` |
+| `LOOK DEADZONE` | `AndroidNativeRightStickDeadzone` |
+| `TRIGGER DEADZONE` | `AndroidNativeTriggerDeadzone` |
+| `AIM SENSITIVITY` | `AndroidNativeRightStickScale` |
+
+Deadzone rows step by 0.02 in 0.02–0.40; aim sensitivity steps by 0.25 in
+0.25–8.00. Changes apply immediately and are saved back to `Unreal.ini`.
+
 ### Analogue movement and look
 
 The left stick (physical pad or on-screen stick) is fully analogue: after the per-stick deadzone,

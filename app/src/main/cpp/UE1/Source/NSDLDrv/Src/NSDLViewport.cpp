@@ -1480,6 +1480,173 @@ static UBOOL UE1AndroidHandleVideoMenuInput( UNSDLViewport* Viewport, INT iKey, 
 	return 1;
 }
 
+static const char* UE1AndroidControllerOptionKeyV157( INT Index )
+{
+	switch( Index )
+	{
+		case 0: return "AndroidNativeLeftStickDeadzone";
+		case 1: return "AndroidNativeRightStickDeadzone";
+		case 2: return "AndroidNativeTriggerDeadzone";
+		default: return "AndroidNativeRightStickScale";
+	}
+}
+
+static FLOAT UE1AndroidControllerOptionDefaultV157( INT Index )
+{
+	switch( Index )
+	{
+		case 0: return 0.08f;
+		case 1: return 0.10f;
+		case 2: return 0.12f;
+		default: return 2.00f;
+	}
+}
+
+static FLOAT UE1AndroidControllerOptionStepV157( INT Index )
+{
+	return Index < 3 ? 0.02f : 0.25f;
+}
+
+static FLOAT UE1AndroidControllerOptionValueV157( UNSDLClient* NSDLClientPtr, INT Index )
+{
+	FLOAT Value = UE1AndroidControllerOptionDefaultV157( Index );
+	if( NSDLClientPtr )
+	{
+		switch( Index )
+		{
+			case 0: Value = NSDLClientPtr->AndroidNativeLeftStickDeadzone; break;
+			case 1: Value = NSDLClientPtr->AndroidNativeRightStickDeadzone; break;
+			case 2: Value = NSDLClientPtr->AndroidNativeTriggerDeadzone; break;
+			default: Value = NSDLClientPtr->AndroidNativeRightStickScale; break;
+		}
+	}
+	const FLOAT Min = Index < 3 ? 0.02f : 0.25f;
+	const FLOAT Max = Index < 3 ? 0.40f : 8.00f;
+	return Clamp( Value, Min, Max );
+}
+
+static void UE1AndroidSetControllerOptionValueV157( UNSDLViewport* Viewport, INT Index, FLOAT Value )
+{
+	const FLOAT Step = UE1AndroidControllerOptionStepV157( Index );
+	const FLOAT Min = Index < 3 ? 0.02f : 0.25f;
+	const FLOAT Max = Index < 3 ? 0.40f : 8.00f;
+	Value = Clamp( Value, Min, Max );
+	Value = (FLOAT)( (INT)( Value / Step + 0.5f ) ) * Step;
+	if( Value < Min ) Value = Min;
+	if( Value > Max ) Value = Max;
+
+	UNSDLClient* NSDLClientPtr = Viewport ? Viewport->GetNSDLClient() : NULL;
+	if( NSDLClientPtr )
+	{
+		switch( Index )
+		{
+			case 0: NSDLClientPtr->AndroidNativeLeftStickDeadzone = Value; break;
+			case 1: NSDLClientPtr->AndroidNativeRightStickDeadzone = Value; break;
+			case 2: NSDLClientPtr->AndroidNativeTriggerDeadzone = Value; break;
+			default: NSDLClientPtr->AndroidNativeRightStickScale = Value; break;
+		}
+	}
+	char Text[32];
+	appSprintf( Text, "%.2f", Value );
+	GConfigCache.SetString( "NSDLDrv.NSDLClient", UE1AndroidControllerOptionKeyV157( Index ), Text );
+	if( NSDLClientPtr )
+		NSDLClientPtr->SaveConfig();
+	GConfigCache.SaveAllConfigs();
+}
+
+static void UE1AndroidPatchKlingonOptionsMenuOnObject( UObject* Object, UProperty* MenuLengthProperty, UProperty* SelectionProperty, UProperty* MenuListProperty, UProperty* HelpMessageProperty, UProperty* MenuValuesProperty, UNSDLClient* NSDLClientPtr )
+{
+	if( !Object )
+		return;
+	static const char* Labels[4] =
+	{
+		"MOVE DEADZONE", "LOOK DEADZONE", "TRIGGER DEADZONE", "AIM SENSITIVITY"
+	};
+	static const char* Help[4] =
+	{
+		"ADJUST THE LEFT STICK DEADZONE.",
+		"ADJUST THE RIGHT STICK DEADZONE.",
+		"ADJUST THE TRIGGER DEADZONE.",
+		"ADJUST THE RIGHT STICK AIM SENSITIVITY."
+	};
+	UE1AndroidSetIntPropertyValue( Object, MenuLengthProperty, 18 );
+	UE1AndroidClampMenuSelection( Object, SelectionProperty, 18 );
+	for( INT Index=0; Index<4; ++Index )
+	{
+		const INT Row = 15 + Index;
+		UE1AndroidSetFixedStringArrayElement( Object, MenuListProperty, Row, Labels[Index] );
+		UE1AndroidSetFixedStringArrayElement( Object, HelpMessageProperty, Row, Help[Index] );
+		char Value[32];
+		appSprintf( Value, "%.2f", UE1AndroidControllerOptionValueV157( NSDLClientPtr, Index ) );
+		UE1AndroidSetFixedStringArrayElement( Object, MenuValuesProperty, Row, Value );
+	}
+}
+
+static UBOOL UE1AndroidPatchKlingonOptionsMenu()
+{
+	guard(UE1AndroidPatchKlingonOptionsMenu);
+
+	UClass* MenuClass = ::FindObject<UClass>( ANY_PACKAGE, "KlingonMenuOptions" );
+	if( !MenuClass )
+		return 0;
+	UProperty* MenuLengthProperty = FindField<UProperty>( MenuClass, "MenuLength" );
+	UProperty* SelectionProperty  = FindField<UProperty>( MenuClass, "Selection" );
+	UProperty* MenuListProperty   = FindField<UProperty>( MenuClass, "MenuList" );
+	UProperty* HelpMessageProperty = FindField<UProperty>( MenuClass, "HelpMessage" );
+	UProperty* MenuValuesProperty = FindField<UProperty>( MenuClass, "MenuValues" );
+	if( !MenuLengthProperty || !MenuListProperty || !HelpMessageProperty || !MenuValuesProperty )
+		return 0;
+
+	UE1AndroidPatchKlingonOptionsMenuOnObject( MenuClass->GetDefaultObject(), MenuLengthProperty, SelectionProperty, MenuListProperty, HelpMessageProperty, MenuValuesProperty, NULL );
+	for( TObjectIterator<UObject> It; It; ++It )
+	{
+		if( It->IsA( MenuClass ) )
+			UE1AndroidPatchKlingonOptionsMenuOnObject( *It, MenuLengthProperty, SelectionProperty, MenuListProperty, HelpMessageProperty, MenuValuesProperty, NULL );
+	}
+	debugf( NAME_Log, "Android KlingonMenuOptions: added controller sliders (MenuLength=18)" );
+	return 1;
+
+	unguard;
+}
+
+static void UE1AndroidSyncKlingonOptionsMenuValues( UNSDLViewport* Viewport )
+{
+	AMenu* Menu = UE1AndroidGetActiveMenu( Viewport );
+	if( !UE1AndroidMenuIsExactClass( Menu, "KlingonMenuOptions" ) )
+		return;
+	UProperty* MenuValuesProperty = FindField<UProperty>( Menu->GetClass(), "MenuValues" );
+	if( !MenuValuesProperty )
+		return;
+	UNSDLClient* NSDLClientPtr = Viewport ? Viewport->GetNSDLClient() : NULL;
+	for( INT Index=0; Index<4; ++Index )
+	{
+		char Value[32];
+		appSprintf( Value, "%.2f", UE1AndroidControllerOptionValueV157( NSDLClientPtr, Index ) );
+		UE1AndroidSetFixedStringArrayElement( Menu, MenuValuesProperty, 15 + Index, Value );
+	}
+}
+
+static UBOOL UE1AndroidHandleKlingonOptionsControllerInput( UNSDLViewport* Viewport, INT iKey, EInputAction Action )
+{
+	if( Action != IST_Press || ( iKey != IK_Left && iKey != IK_Right && iKey != IK_Enter ) )
+		return 0;
+	AMenu* Menu = UE1AndroidGetActiveMenu( Viewport );
+	if( !UE1AndroidMenuIsExactClass( Menu, "KlingonMenuOptions" ) )
+		return 0;
+	if( Menu->Selection < 15 || Menu->Selection > 18 )
+		return 0;
+	const INT Index = Menu->Selection - 15;
+	UNSDLClient* NSDLClientPtr = Viewport ? Viewport->GetNSDLClient() : NULL;
+	FLOAT Value;
+	if( iKey == IK_Enter )
+		Value = UE1AndroidControllerOptionDefaultV157( Index );
+	else
+		Value = UE1AndroidControllerOptionValueV157( NSDLClientPtr, Index ) + ( iKey == IK_Right ? 1.0f : -1.0f ) * UE1AndroidControllerOptionStepV157( Index );
+	UE1AndroidSetControllerOptionValueV157( Viewport, Index, Value );
+	UE1AndroidSyncKlingonOptionsMenuValues( Viewport );
+	return 1;
+}
+
 static void UE1AndroidPatchJoinMenuOnObject( UObject* Object, UProperty* MenuLengthProperty, UProperty* SelectionProperty, UProperty* MenuListProperty, UProperty* HelpMessageProperty )
 {
 	guard(UE1AndroidPatchJoinMenuOnObject);
@@ -1592,6 +1759,7 @@ static void UE1AndroidRefreshRuntimeMenuPatches()
 	static UBOOL ServerMenuPatched   = 0;
 	static UBOOL PlayerMenuPatched   = 0;
 	static UBOOL KlingonVideoPatched = 0;
+	static UBOOL KlingonOptionsPatched = 0;
 
 	// AUDIO/VIDEO: hide the bottom Sound Quality entry. MenuLength=6 keeps
 	// Brightness, Toggle Gamma, Select Resolution, Texture Detail, Music Volume
@@ -1604,6 +1772,8 @@ static void UE1AndroidRefreshRuntimeMenuPatches()
 		VideoMenuCosmetics = UE1AndroidPatchVideoMenuCosmetics();
 	if( !KlingonVideoPatched )
 		KlingonVideoPatched = UE1AndroidPatchKlingonVideoMenu();
+	if( !KlingonOptionsPatched )
+		KlingonOptionsPatched = UE1AndroidPatchKlingonOptionsMenu();
 
 	// MULTIPLAYER / JOIN: hide favorites and the obsolete Epic server list,
 	// rename Open to direct IP connect, while preserving the stock hardcoded
@@ -2470,6 +2640,7 @@ void UNSDLViewport::Repaint()
 #if defined(PLATFORM_ANDROID) || defined(UNREAL_ANDROID) || defined(__ANDROID__)
 	UE1AndroidRefreshRuntimeMenuPatches();
 	UE1AndroidSyncKlingonVideoMenuFpsRow( this );
+	UE1AndroidSyncKlingonOptionsMenuValues( this );
 #endif
 	if( !OnHold && RenDev && SizeX && SizeY )
 	{
@@ -2658,6 +2829,8 @@ UBOOL UNSDLViewport::CauseInputEvent( INT iKey, EInputAction Action, FLOAT Delta
 		if( UE1AndroidHandlePlayerSetupClassInput( this, iKey, Action ) )
 			return 1;
 		if( UE1AndroidHandleVideoMenuInput( this, iKey, Action ) )
+			return 1;
+		if( UE1AndroidHandleKlingonOptionsControllerInput( this, iKey, Action ) )
 			return 1;
 
 		// v85: UI-only key-capture bridge. Do not alter gameplay input.

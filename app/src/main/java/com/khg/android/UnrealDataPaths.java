@@ -911,10 +911,10 @@ final class UnrealDataPaths {
             patched = setIniValueIfAbsent(patched, "NSDLDrv.NSDLClient", "AndroidNativeRightStickScale", "2.00");
             patched = setIniValueIfAbsent(patched, "NSDLDrv.NSDLClient", "AndroidNativeLeftStickScale", "2.50"); // ANDROID_LEFTSTICK_NATIVE_SENSITIVITY_V127
             patched = setIniValueIfAbsent(patched, "NSDLDrv.NSDLClient", "AndroidNativeRightStickSmoothing", "False"); // ANDROID_RIGHT_STICK_SMOOTHING_TOGGLE_V129
-            patched = setIniValue(patched, "NSDLDrv.NSDLClient", "AndroidNativeLeftStickDeadzone", "0.08"); // UNREAL_ANDROID_CONFIG_PRESERVE_V139
-            patched = setIniValue(patched, "NSDLDrv.NSDLClient", "AndroidNativeRightStickDeadzone", "0.10"); // UNREAL_ANDROID_CONFIG_PRESERVE_V139
-            patched = setIniValue(patched, "NSDLDrv.NSDLClient", "AndroidNativeTriggerDeadzone", "0.12"); // UNREAL_ANDROID_CONFIG_PRESERVE_V139
-            patched = setIniValue(patched, "NSDLDrv.NSDLClient", "AndroidNativeAxisCurve", "1.00"); // UNREAL_ANDROID_CONFIG_PRESERVE_V139
+            patched = setIniValueIfAbsent(patched, "NSDLDrv.NSDLClient", "AndroidNativeLeftStickDeadzone", "0.08");
+            patched = setIniValueIfAbsent(patched, "NSDLDrv.NSDLClient", "AndroidNativeRightStickDeadzone", "0.10");
+            patched = setIniValueIfAbsent(patched, "NSDLDrv.NSDLClient", "AndroidNativeTriggerDeadzone", "0.12");
+            patched = setIniValueIfAbsent(patched, "NSDLDrv.NSDLClient", "AndroidNativeAxisCurve", "1.00");
             patched = setIniValue(patched, "NSDLDrv.NSDLClient", "DeadZoneXYZ", "0.10");
             patched = setIniValue(patched, "NSDLDrv.NSDLClient", "DeadZoneRUV", "0.10");
             patched = setIniValue(patched, "NSDLDrv.NSDLClient", "ScaleXYZ", "100.0");

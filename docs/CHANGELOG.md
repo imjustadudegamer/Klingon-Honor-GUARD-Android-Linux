@@ -19,6 +19,10 @@ and the per-release summaries; this file records the source-level changes.
 - **Partial-ammo auto-switch fix.** Weapons with ammo left but less than one
   shot's cost (Disruptor Pistol recharge, Assault Disruptor leftovers) no longer
   switch away on their own; the remaining ammo can be fired first.
+- **Controller sliders.** OPTIONS now exposes Move/Look/Trigger deadzone and Aim
+  Sensitivity rows, persisted to `Unreal.ini` and no longer overwritten on launch.
+- **HUD weapon bar.** Empty weapon slots now show the dim missing-weapon icon, while
+  owned and selected weapons remain highlighted.
 
 ## 1.1.1
 

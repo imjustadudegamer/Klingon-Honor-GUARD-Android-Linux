@@ -27,6 +27,24 @@ static UBOOL AndroidCanvasActiveMenuIs( UCanvas* Canvas, const char* ClassName )
 	AMenu* Menu = Canvas->Viewport->Actor->myHUD->MainMenu;
 	return Menu->GetClass() && !appStricmp( Menu->GetClass()->GetName(), ClassName );
 }
+
+static UBOOL AndroidCanvasIsKlingonOptionsHelp( UCanvas* Canvas, const char* Text )
+{
+	if( !AndroidCanvasActiveMenuIs( Canvas, "KlingonMenuOptions" ) )
+		return 0;
+	AMenu* Menu = Canvas->Viewport->Actor->myHUD->MainMenu;
+	UProperty* HelpProp = FindField<UProperty>( Menu->GetClass(), "HelpMessage" );
+	if( !HelpProp )
+		return 0;
+	const INT Index = Menu->Selection;
+	if( Index < 0 || Index >= HelpProp->ArrayDim )
+		return 0;
+	const INT ElementSize = HelpProp->GetElementSize();
+	if( ElementSize <= 1 )
+		return 0;
+	const char* HelpText = (const char*)( (BYTE*)Menu + HelpProp->Offset + Index * ElementSize );
+	return HelpText && *HelpText && !appStricmp( HelpText, Text );
+}
 #endif
 
 
@@ -502,6 +520,11 @@ void UCanvas::execDrawText( FFrame& Stack, BYTE*& Result )
 		return;
 	}
 
+#ifdef PLATFORM_ANDROID
+	if( AndroidCanvasIsKlingonOptionsHelp( this, Text ) )
+		return;
+#endif
+
 	//debugf( "DrawText: '%s' %i", Text, CR );
 	const char* AndroidDrawTextV125 = Text; // UNREAL_ANDROID_TOUCH_CONTROLS_MENU_TEXT_V125
 #ifdef PLATFORM_ANDROID // UNREAL_ANDROID_TOUCH_CONTROLS_MENU_TEXT_V125
@@ -642,6 +665,88 @@ void UCanvas::execStrLen( FFrame& Stack, BYTE*& Result )
 }
 AUTOREGISTER_INTRINSIC( UCanvas, 467, execStrLen );
 
+static void KhgDrawMissingWeaponIcons( UCanvas* Canvas, UTexture* DrawnTex )
+{
+	if( !Canvas || !DrawnTex || !Canvas->Viewport || !Canvas->Viewport->Actor || !Canvas->Viewport->Actor->myHUD )
+		return;
+	AHUD* HUD = Canvas->Viewport->Actor->myHUD;
+	UClass* HUDClass = HUD->GetClass();
+	if( !HUDClass || appStricmp( HUDClass->GetName(), "KlingonHUD" ) )
+		return;
+	UProperty* RightWeapProp = FindField<UProperty>( HUDClass, "hr_weap" );
+	if( !RightWeapProp || RightWeapProp->ArrayDim <= 4 )
+		return;
+	UTexture* Backdrop = *(UTexture**)( (BYTE*)HUD + RightWeapProp->Offset + 4 * RightWeapProp->GetElementSize() );
+	if( DrawnTex != Backdrop )
+		return;
+	APlayerPawn* Player = Cast<APlayerPawn>( Canvas->Viewport->Actor );
+	if( !Player )
+		return;
+	UProperty* IconsProp = FindField<UProperty>( HUDClass, "h_weapicon" );
+	UProperty* OffsetsProp = FindField<UProperty>( HUDClass, "weapoff" );
+	UProperty* XRatioProp = FindField<UProperty>( HUDClass, "XRatio" );
+	UProperty* YRatioProp = FindField<UProperty>( HUDClass, "YRatio" );
+	if( !IconsProp || !OffsetsProp || !XRatioProp || !YRatioProp || IconsProp->ArrayDim < 30 || OffsetsProp->ArrayDim < 10 )
+		return;
+	const INT IconElemSize = IconsProp->GetElementSize();
+	const INT OffsetElemSize = OffsetsProp->GetElementSize();
+	if( IconElemSize <= 0 || OffsetElemSize <= 0 )
+		return;
+	UTexture* Icon0 = *(UTexture**)( (BYTE*)HUD + IconsProp->Offset );
+	if( !Icon0 || Icon0->UClamp <= 0 || Icon0->VClamp <= 0 )
+		return;
+	const FLOAT XRatio = *(FLOAT*)( (BYTE*)HUD + XRatioProp->Offset );
+	const FLOAT YRatio = *(FLOAT*)( (BYTE*)HUD + YRatioProp->Offset );
+	const FLOAT TileW = Icon0->UClamp * XRatio;
+	const FLOAT TileH = Icon0->VClamp * YRatio;
+
+	UBOOL Owned[11] = { 0 };
+	for( AInventory* Inv = (AInventory*)Player->Inventory; Inv; Inv = (AInventory*)Inv->Inventory )
+	{
+		if( Inv->IsA( AWeapon::StaticClass ) && Inv->InventoryGroup >= 1 && Inv->InventoryGroup <= 10 )
+			Owned[Inv->InventoryGroup] = 1;
+	}
+	if( Canvas->Style == STY_None )
+		return;
+	const DWORD PolyFlags = PF_TwoSided
+		| ( Canvas->Style == STY_Masked ? PF_Masked : Canvas->Style == STY_Translucent ? PF_Translucent : Canvas->Style == STY_Modulated ? PF_Modulated : 0 )
+		| ( Canvas->bNoSmooth ? PF_NoSmooth : 0 );
+	FLOAT Scale = 1.0f;
+#ifdef PLATFORM_ANDROID
+	Scale = AndroidCanvasScale();
+#endif
+	const FLOAT DrawBaseX = Canvas->OrgX;
+	const FLOAT DrawBaseY = Canvas->OrgY + Canvas->CurY;
+	const FPlane Color = Canvas->Color.Plane();
+	const FPlane Fog( 0, 0, 0, 0 );
+	for( INT Group = 1; Group <= 10; ++Group )
+	{
+		if( Owned[Group] )
+			continue;
+		UTexture* MissingIcon = *(UTexture**)( (BYTE*)HUD + IconsProp->Offset + ( (Group - 1) * 3 ) * IconElemSize );
+		if( !MissingIcon )
+			continue;
+		const INT OffsetX = *(INT*)( (BYTE*)HUD + OffsetsProp->Offset + ( Group - 1 ) * OffsetElemSize );
+		Canvas->DrawTile
+		(
+			MissingIcon,
+			( DrawBaseX + OffsetX ) * Scale,
+			DrawBaseY * Scale,
+			TileW * Scale,
+			TileH * Scale,
+			0,
+			0,
+			Icon0->UClamp,
+			Icon0->VClamp,
+			NULL,
+			Canvas->Z,
+			Color,
+			Fog,
+			PolyFlags
+		);
+	}
+}
+
 void UCanvas::execDrawTile( FFrame& Stack, BYTE*& Result )
 {
 	guard(UCanvas::execDrawTile);
@@ -713,6 +818,7 @@ void UCanvas::execDrawTile( FFrame& Stack, BYTE*& Result )
 		FPlane(0,0,0,0),
 		PF_TwoSided | (Style==STY_Masked ? PF_Masked : Style==STY_Translucent ? PF_Translucent : Style==STY_Modulated ? PF_Modulated : 0) | (bNoSmooth ? PF_NoSmooth : 0)
 	);
+	KhgDrawMissingWeaponIcons( this, Tex );
 	CurX += XL + SpaceX;
 	CurYL = Max(CurYL,YL);
 	unguardexec;

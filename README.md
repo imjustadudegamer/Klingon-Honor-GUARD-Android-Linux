@@ -23,7 +23,8 @@ and [Voyager: HM](https://github.com/imjustadudegamer/VoyagerHM-Android).
 ## Features
 
 - **Vulkan renderer** — a from-scratch `VulkanDrv` render device draws the 3D BSP world with
-  baked lightmaps, Gouraud-shaded characters/meshes, translucency, and the 2D HUD/menu at ~60 fps.
+  baked lightmaps, Gouraud-shaded characters/meshes, translucency, and the 2D HUD/menu with
+  60/120 FPS modes.
   This is the only renderer; there is no OpenGL ES path. Runs across common mobile Vulkan drivers,
   including Mali (with driver-specific renderer workarounds) and Adreno.
 - **LAN multiplayer** — host or join a Deathmatch listen server over UDP **7777**, or connect by direct IP (`IP:port`). LAN discovery uses UDP **7778/7776**; Android 13+ asks for Nearby devices permission. Turn off Wi-Fi client isolation, or use direct IP when broadcast is blocked.
@@ -32,7 +33,8 @@ and [Voyager: HM](https://github.com/imjustadudegamer/VoyagerHM-Android).
 - **Save / load** — saving and loading game state works through the engine's hub/save system,
   including saves created by the original PC game (the KHG `khg:` URL scheme is recognized alongside
   the configured protocol, so level-exit teleporters advance correctly).
-- **Touch screen controls and external gamepad support** — a console-FPS-style gamepad layout with ini-tunable stick sensitivity and a low-latency right-stick look filter.
+- **Touch screen controls and external gamepad support** — a console-FPS-style gamepad layout
+  with in-game OPTIONS sliders for stick deadzones and aim sensitivity.
 - **Handheld-friendly UI** — semi scalable 2D fonts and HUD for small high-DPI screens.
 - **In-app data import** — if no game data is found at launch, the app lets you pick your retail
   `Unreal` data folder or a ZIP of it with the system file picker and copies it into place. No
@@ -91,20 +93,10 @@ The app ships no game assets. On first launch, if no data is found, it asks for 
 
 Exact `adb push` commands for manual staging are in **[docs/BUILD.md](docs/BUILD.md)**.
 
-> **Updating from v0.9.0 or earlier?** As of **v0.9.2** all game data, saves, and settings live in
-> one place — the app's own private OBB folder (`Android/obb/com.khg.android/Unreal`) — instead of a
-> scattered SD-card location. Because of the move:
->
-> - **You will be asked to import your game data again** on the first launch after updating. Just
->   re-run the in-app folder/ZIP import, exactly like a first install.
-> - **Your existing save games are imported automatically** the first time you launch this build.
->   Your old files are left untouched; backing up your saves first never hurts.
-
 ## Known issues
 
 The port is now stable and plays end-to-end. A few rough edges remain:
 
-- **Some effects and fine FMV compositing details** are still being refined.
 - **Long-session engine stability** — the original UE1 game logic has latent actor-lifecycle
   edge cases that can surface after extended combat; these are being fixed reactively.
 - **Minor graphical glitches** (occasional shimmer on some distant surfaces) may appear; the
